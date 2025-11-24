@@ -1,0 +1,89 @@
+services:
+  # --- SERVICIO DE MILVUS STANDALONE (Actualizado) ---
+  milvus:
+    image: milvusdb/milvus:v2.6.4
+    container_name: milvus-standalone
+    security_opt:
+      - seccomp:unconfined
+    environment:
+      ETCD_USE_EMBED: 'true'
+      ETCD_DATA_DIR: '/var/lib/milvus/etcd'
+      ETCD_CONFIG_PATH: '/milvus/configs/embedEtcd.yaml'
+      COMMON_STORAGETYPE: 'local'
+      DEPLOY_MODE: 'STANDALONE'
+    ports:
+      - "19530:19530"
+      - "9091:9091"
+      - "2379:2379" # <-- AÑADIDO (para etcd)
+    volumes:
+      - ./services/milvus/volumes:/var/lib/milvus
+      - ./services/milvus/embedEtcd.yaml:/milvus/configs/embedEtcd.yaml
+      - ./services/milvus/user.yaml:/milvus/configs/user.yaml
+      # ---------------------------
+    command: ["milvus", "run", "standalone"]
+    healthcheck:
+      # --- HEALTHCHECK ACTUALIZADO ---
+      test: ["CMD", "curl", "-f", "http://localhost:9091/healthz"]
+      interval: 30s
+      timeout: 20s    
+      retries: 3      
+      start_period: 90s 
+
+  # --- INTERFAZ GRÁFICA DE MILVUS (ATTU) ---
+  attu-gui:
+    image: zilliz/attu:v2.6.1 # Una versión de Attu compatible
+    container_name: attu-gui
+    ports:
+      - "20032:3000" # Expuesto en 20032 (para no chocar con tu API en 8000)
+    environment:
+      MILVUS_URL: 'milvus:19530' # Apunta al servicio 'milvus' en su puerto interno
+    depends_on:
+      milvus:
+        condition: service_healthy # Depende de que Milvus esté saludable      
+  
+  api:
+    build:
+      context: ./services/api
+    container_name: api-fastapi
+    ports:
+      - "20033:20033"
+    volumes:
+      - ./services/api:/app
+      - huggingface_cache:/root/.cache/huggingface
+    command: uvicorn main:app --host 0.0.0.0 --port 20033 --reload
+    depends_on:
+      milvus: 
+        condition: service_healthy
+    environment:
+      MILVUS_HOST: 'milvus'
+      MILVUS_PORT: '19530'
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY}
+      
+    # Esto permite que otros servicios (como el evaluador)
+    # esperen a que la API esté 100% lista (modelos cargados).
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:20033/health"]
+      interval: 15s
+      timeout: 10s
+      retries: 20 # Le da tiempo de sobra para descargar los modelos
+      start_period: 60s # Espera 1 min antes de empezar a chequear
+      
+  indexer:
+    build:
+      context: ./services/indexer
+    container_name: indexer-script
+    env_file: .env
+    volumes:
+      - ./services/indexer:/app
+      - ./data:/data
+      - huggingface_cache:/root/.cache/huggingface
+    depends_on:
+      milvus: 
+        condition: service_healthy
+    environment:
+      MILVUS_HOST: 'milvus'
+      MILVUS_PORT: '19530'
+      
+volumes:
+  solr_data:
+  huggingface_cache:

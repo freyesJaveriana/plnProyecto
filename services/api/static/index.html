@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Demo RAG - Boletines de Calidad Hídrica</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Loader animation */
+        .loader {
+            border-top-color: #3498db;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        /* Custom checkbox styling */
+        .book-checkbox:checked + .book-label {
+            background-color: #dbeafe;
+            border-color: #3b82f6;
+        }
+        
+        /* Scrollable books container */
+        .books-container {
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        
+        /* Page badge */
+        .page-badge {
+            background-color: #fef3c7;
+            color: #92400e;
+        }
+        
+        /* PDF link styling */
+        .pdf-link {
+            transition: all 0.2s ease;
+        }
+        .pdf-link:hover {
+            background-color: #dbeafe;
+            transform: translateX(4px);
+        }
+        
+        /* Team credits */
+        .team-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+    </style>
+</head>
+<body class="bg-gray-100 font-sans leading-normal tracking-normal">
+
+    <div class="container mx-auto p-4 md:p-8 max-w-4xl">
+        
+        <!-- Header con créditos del grupo -->
+        <div class="team-card rounded-lg shadow-xl p-4 mb-6 text-white">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+                <div>
+                    <h2 class="text-lg font-bold">GRUPO 1 - PROCESAMIENTO DE LENGUAJE NATURAL</h2>
+                    <p class="text-sm text-blue-100 mt-1">Maestría en Inteligencia Artificial</p>
+                </div>
+                <div class="text-right text-sm">
+                    <p class="font-medium">👥 Integrantes:</p>
+                    <p class="text-blue-100">María del Mar Montenegro Mafla</p>
+                    <p class="text-blue-100">Juan Sebastián Martínez Bermúdez</p>
+                    <p class="text-blue-100">Julián Lucena Orjuela</p>
+                    <p class="text-blue-100">Felipe Reyes Palacio</p>
+                </div>
+            </div>
+        </div>
+        
+        <div class="bg-white rounded-lg shadow-xl p-6 md:p-8">
+            <h1 class="text-2xl md:text-3xl font-bold text-gray-800 mb-2">
+                🌊 RAG - Boletines de Calidad Hídrica
+            </h1>
+            <p class="text-gray-600 mb-6 border-b pb-4">
+                Sistema de consulta inteligente sobre los Boletines de Calidad Hídrica de la CAR
+            </p>
+
+            <!-- Formulario de Consulta -->
+            <div class="space-y-4">
+                <!-- Campo de consulta -->
+                <div>
+                    <label for="query" class="block text-sm font-medium text-gray-700 mb-1">
+                        📝 Tu consulta:
+                    </label>
+                    <input 
+                        type="text" 
+                        id="query" 
+                        name="query" 
+                        class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500" 
+                        placeholder="Ej: ¿Cuál es la calidad del agua en el río Bogotá?"
+                    >
+                </div>
+                
+                <!-- Selector de número de resultados -->
+                <div>
+                    <label for="numResults" class="block text-sm font-medium text-gray-700 mb-1">
+                        🔢 Número de resultados (k):
+                    </label>
+                    <select 
+                        id="numResults" 
+                        class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
+                    >
+                        <option value="3" selected>3 documentos</option>
+                        <option value="5">5 documentos</option>
+                        <option value="10">10 documentos</option>
+                    </select>
+                </div>
+                
+                <!-- Filtro por libros -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                        📚 Filtrar por boletines (opcional):
+                    </label>
+                    
+                    <!-- Botones de selección rápida -->
+                    <div class="flex gap-2 mb-2">
+                        <button 
+                            id="selectAllBooks" 
+                            class="text-xs px-2 py-1 bg-blue-100 text-blue-700 rounded hover:bg-blue-200 transition"
+                        >
+                            Seleccionar todos
+                        </button>
+                        <button 
+                            id="deselectAllBooks" 
+                            class="text-xs px-2 py-1 bg-gray-100 text-gray-700 rounded hover:bg-gray-200 transition"
+                        >
+                            Deseleccionar todos
+                        </button>
+                    </div>
+                    
+                    <!-- Lista de libros con checkboxes -->
+                    <div id="booksContainer" class="books-container border border-gray-200 rounded-md p-3 bg-gray-50">
+                        <p class="text-sm text-gray-500">Cargando lista de boletines...</p>
+                    </div>
+                    
+                    <p class="text-xs text-gray-500 mt-1">
+                        Si no seleccionas ninguno, se buscará en todos los boletines.
+                    </p>
+                </div>
+                
+                <!-- Botón de búsqueda -->
+                <button 
+                    id="searchButton" 
+                    class="w-full bg-blue-600 text-white font-bold py-3 px-4 rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition duration-150 ease-in-out flex items-center justify-center"
+                >
+                    <span id="buttonText">🔍 Buscar</span>
+                    <div id="loader" class="loader ease-linear rounded-full border-4 border-t-4 border-gray-200 h-5 w-5 ml-2 hidden"></div>
+                </button>
+            </div>
+
+            <!-- Área de Resultados -->
+            <div id="results" class="mt-8 hidden">
+                <h2 class="text-xl font-semibold text-gray-800 mb-4">📊 Resultados</h2>
+                
+                <!-- Mensaje de Error -->
+                <div id="error" class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-md mb-4 hidden" role="alert">
+                    <strong class="font-bold">❌ Error:</strong>
+                    <span class="block sm:inline" id="errorMessage"></span>
+                </div>
+
+                <!-- Métricas -->
+                <div id="metrics" class="bg-blue-50 border border-blue-200 rounded-md p-3 mb-4 hidden">
+                    <p class="text-sm text-blue-800">
+                        ⏱️ Tiempo de recuperación: <span id="retrievalTime" class="font-semibold"></span>
+                    </p>
+                </div>
+
+                <!-- Respuesta Generada -->
+                <div class="mb-6">
+                    <h3 class="text-lg font-medium text-gray-700 mb-2">💡 Respuesta Generada:</h3>
+                    <div id="answer" class="bg-green-50 p-4 rounded-md border border-green-200 text-gray-900 whitespace-pre-wrap"></div>
+                </div>
+
+                <!-- Documentos Fuente -->
+                <div class="mb-6">
+                    <h3 class="text-lg font-medium text-gray-700 mb-2">📄 Documentos Fuente:</h3>
+                    <p class="text-xs text-gray-500 mb-3">
+                        💡 Haz clic en el nombre del documento para abrirlo en la página exacta de la fuente.
+                    </p>
+                    <div id="sources" class="space-y-4">
+                        <!-- Los documentos se insertarán aquí dinámicamente -->
+                    </div>
+                </div>
+
+                <!-- JSON Crudo (colapsable) -->
+                <details class="mb-4">
+                    <summary class="cursor-pointer text-lg font-medium text-gray-700 mb-2 hover:text-blue-600">
+                        🔧 Ver respuesta JSON completa
+                    </summary>
+                    <pre class="bg-gray-900 text-green-400 p-4 rounded-md shadow-inner overflow-x-auto text-sm mt-2"><code id="rawJson"></code></pre>
+                </details>
+            </div>
+
+        </div>
+        
+        <!-- Footer con tecnologías -->
+        <div class="text-center mt-4 text-gray-500 text-sm">
+            <p>Búsqueda vectorial con Milvus + Embeddings de Google + Gemini LLM</p>
+            <p class="mt-1 text-xs">© 2024 - Grupo 1 PLN - Universidad</p>
+        </div>
+    </div>
+
+    <script>
+        // --- Configuración ---
+        const BOOKS_FOLDER = 'static/books'; // Carpeta donde están los PDFs
+        
+        // --- Elementos del DOM ---
+        const queryInput = document.getElementById('query');
+        const numResultsSelect = document.getElementById('numResults');
+        const booksContainer = document.getElementById('booksContainer');
+        const selectAllBtn = document.getElementById('selectAllBooks');
+        const deselectAllBtn = document.getElementById('deselectAllBooks');
+        const searchButton = document.getElementById('searchButton');
+        const buttonText = document.getElementById('buttonText');
+        const loader = document.getElementById('loader');
+        
+        const resultsDiv = document.getElementById('results');
+        const errorDiv = document.getElementById('error');
+        const errorMessage = document.getElementById('errorMessage');
+        const metricsDiv = document.getElementById('metrics');
+        const retrievalTimeSpan = document.getElementById('retrievalTime');
+        const answerDiv = document.getElementById('answer');
+        const sourcesDiv = document.getElementById('sources');
+        const rawJsonDiv = document.getElementById('rawJson');
+
+        // --- Lista de libros disponibles ---
+        let availableBooks = [];
+
+        // --- Cargar lista de libros al iniciar ---
+        async function loadBooks() {
+            try {
+                const response = await fetch('/books');
+                const data = await response.json();
+                availableBooks = data.books;
+                renderBooksCheckboxes();
+            } catch (error) {
+                console.error('Error al cargar libros:', error);
+                booksContainer.innerHTML = '<p class="text-sm text-red-500">Error al cargar la lista de boletines.</p>';
+            }
+        }
+
+        // --- Renderizar checkboxes de libros ---
+        function renderBooksCheckboxes() {
+            booksContainer.innerHTML = '';
+            
+            availableBooks.forEach((book, index) => {
+                const div = document.createElement('div');
+                div.className = 'flex items-center mb-1';
+                
+                const checkbox = document.createElement('input');
+                checkbox.type = 'checkbox';
+                checkbox.id = `book-${index}`;
+                checkbox.value = book;
+                checkbox.className = 'book-checkbox h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500';
+                
+                const label = document.createElement('label');
+                label.htmlFor = `book-${index}`;
+                label.className = 'book-label ml-2 text-sm text-gray-700 cursor-pointer hover:text-blue-600';
+                label.textContent = book;
+                
+                div.appendChild(checkbox);
+                div.appendChild(label);
+                booksContainer.appendChild(div);
+            });
+        }
+
+        // --- Obtener libros seleccionados ---
+        function getSelectedBooks() {
+            const checkboxes = booksContainer.querySelectorAll('input[type="checkbox"]:checked');
+            return Array.from(checkboxes).map(cb => cb.value);
+        }
+
+        // --- Seleccionar/Deseleccionar todos ---
+        selectAllBtn.addEventListener('click', () => {
+            booksContainer.querySelectorAll('input[type="checkbox"]').forEach(cb => cb.checked = true);
+        });
+
+        deselectAllBtn.addEventListener('click', () => {
+            booksContainer.querySelectorAll('input[type="checkbox"]').forEach(cb => cb.checked = false);
+        });
+
+        // --- Extraer número de página (primera página si es rango) ---
+        function extractFirstPage(pageStr) {
+            if (!pageStr) return 1;
+            
+            // Si es un rango como "2-3", tomar la primera página
+            const match = pageStr.match(/^(\d+)/);
+            if (match) {
+                return parseInt(match[1], 10);
+            }
+            
+            // Si no es número, devolver 1
+            return 1;
+        }
+
+        // --- Generar URL del PDF con página específica ---
+        function getPdfUrl(sourceFile, pageNumber) {
+            // El nombre del archivo PDF es el source_file + .pdf
+            const pdfFileName = encodeURIComponent(sourceFile + '.pdf');
+            const page = extractFirstPage(pageNumber);
+            
+            // Usar el parámetro #page= para navegar a la página específica
+            // Este parámetro es soportado por la mayoría de visores PDF de navegadores
+            return `${BOOKS_FOLDER}/${pdfFileName}#page=${page}`;
+        }
+
+        // --- Búsqueda ---
+        searchButton.addEventListener('click', async () => {
+            const query = queryInput.value.trim();
+            const k = parseInt(numResultsSelect.value);
+            const selectedBooks = getSelectedBooks();
+
+            if (!query) {
+                alert('Por favor, escribe una consulta.');
+                return;
+            }
+
+            // Mostrar estado de carga
+            buttonText.textContent = 'Buscando...';
+            loader.classList.remove('hidden');
+            searchButton.disabled = true;
+            resultsDiv.classList.add('hidden');
+            errorDiv.classList.add('hidden');
+            metricsDiv.classList.add('hidden');
+
+            try {
+                // Construir el payload
+                const payload = {
+                    query: query,
+                    k: k,
+                    books: selectedBooks.length > 0 ? selectedBooks : null
+                };
+
+                console.log('Enviando payload:', payload);
+
+                // Llamar a la API
+                const response = await fetch('/ask', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(payload),
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.detail || `Error del servidor: ${response.status}`);
+                }
+
+                // Mostrar resultados
+                displayResults(data);
+
+            } catch (error) {
+                console.error('Error al realizar la búsqueda:', error);
+                errorMessage.textContent = error.message;
+                errorDiv.classList.remove('hidden');
+                resultsDiv.classList.remove('hidden');
+                answerDiv.innerHTML = '';
+                sourcesDiv.innerHTML = '';
+                rawJsonDiv.textContent = '';
+            } finally {
+                buttonText.textContent = '🔍 Buscar';
+                loader.classList.add('hidden');
+                searchButton.disabled = false;
+            }
+        });
+
+        // --- Mostrar resultados ---
+        function displayResults(data) {
+            // Mostrar métricas
+            retrievalTimeSpan.textContent = `${data.retrieval_latency_sec.toFixed(4)} segundos`;
+            metricsDiv.classList.remove('hidden');
+
+            // Mostrar respuesta generada
+            answerDiv.textContent = data.answer;
+
+            // Mostrar documentos fuente
+            sourcesDiv.innerHTML = '';
+            if (data.source_documents && data.source_documents.length > 0) {
+                data.source_documents.forEach((doc, index) => {
+                    const pdfUrl = getPdfUrl(doc.source_file, doc.page_number);
+                    const firstPage = extractFirstPage(doc.page_number);
+                    
+                    const sourceElement = document.createElement('div');
+                    sourceElement.className = 'bg-gray-50 p-4 rounded-md border border-gray-200 hover:shadow-md transition';
+                    sourceElement.innerHTML = `
+                        <div class="flex items-start justify-between mb-2">
+                            <div>
+                                <p class="text-sm font-medium text-gray-800">
+                                    📄 Fuente ${index + 1}
+                                </p>
+                                <p class="text-xs text-gray-600">
+                                    ID: ${escapeHTML(doc.id)}
+                                </p>
+                            </div>
+                            <span class="page-badge text-xs font-medium px-2 py-1 rounded">
+                                📖 Pág. ${escapeHTML(doc.page_number)}
+                            </span>
+                        </div>
+                        
+                        <!-- Enlace clickeable al PDF -->
+                        <a 
+                            href="${pdfUrl}" 
+                            target="_blank" 
+                            rel="noopener noreferrer"
+                            class="pdf-link flex items-center gap-2 text-sm text-blue-700 font-medium mb-2 p-2 rounded border border-transparent hover:border-blue-300"
+                            title="Abrir PDF en página ${firstPage}"
+                        >
+                            <svg class="w-5 h-5 text-red-500" fill="currentColor" viewBox="0 0 20 20">
+                                <path fill-rule="evenodd" d="M4 4a2 2 0 012-2h4.586A2 2 0 0112 2.586L15.414 6A2 2 0 0116 7.414V16a2 2 0 01-2 2H6a2 2 0 01-2-2V4z" clip-rule="evenodd"/>
+                            </svg>
+                            <span>📚 ${escapeHTML(doc.source_file)}</span>
+                            <span class="text-xs text-gray-500">(clic para abrir en pág. ${firstPage})</span>
+                        </a>
+                        
+                        <p class="text-sm text-gray-700 italic bg-white p-2 rounded border-l-4 border-blue-300">
+                            "${escapeHTML(truncateText(doc.content, 400))}"
+                        </p>
+                    `;
+                    sourcesDiv.appendChild(sourceElement);
+                });
+            } else {
+                sourcesDiv.innerHTML = '<p class="text-sm text-gray-500">No se encontraron documentos fuente.</p>';
+            }
+
+            // Mostrar JSON crudo
+            rawJsonDiv.textContent = JSON.stringify(data, null, 2);
+
+            // Mostrar sección de resultados
+            resultsDiv.classList.remove('hidden');
+            errorDiv.classList.add('hidden');
+        }
+
+        // --- Helpers ---
+        function escapeHTML(str) {
+            if (!str) return '';
+            return str.replace(/[&<>"']/g, function(m) {
+                return {
+                    '&': '&amp;',
+                    '<': '&lt;',
+                    '>': '&gt;',
+                    '"': '&quot;',
+                    "'": '&#039;'
+                }[m];
+            });
+        }
+
+        function truncateText(text, maxLength) {
+            if (!text) return '';
+            if (text.length <= maxLength) return text;
+            return text.substring(0, maxLength) + '...';
+        }
+
+        // --- Permitir Enter para buscar ---
+        queryInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                searchButton.click();
+            }
+        });
+
+        // --- Inicializar ---
+        loadBooks();
+    </script>
+</body>
+</html>
